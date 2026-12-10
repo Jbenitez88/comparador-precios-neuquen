@@ -1,0 +1,29 @@
+name: Actualizar precios
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bajar precios
+        run: |
+          cp data.json ayer.json || true
+          python3 actualizar.py nuevo.json ayer.json
+          mv nuevo.json data.json
+          rm -f ayer.json
+      - name: Guardar
+        run: |
+          git config user.name "actualizador"
+          git config user.email "actions@users.noreply.github.com"
+          git add data.json
+          git commit -m "Precios actualizados $(TZ=America/Argentina/Buenos_Aires date '+%d/%m/%Y %H:%M')" || exit 0
+          git push
