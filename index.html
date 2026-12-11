@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comparador de precios Neuquén</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d3f9a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precios NQN">
 <meta name="claude:search" content="Comparador de precios de supermercados de Neuquén Capital con datos oficiales de Precios Claros. Se busca un producto y se ve en qué súper está más barato, se arma una lista de compras con el total en cada súper y se ven las bajas de precio y las mayores diferencias del día. Se entra con nombre y código personal. Estilo etiqueta de góndola, amarillo y azul, pensado para el celular.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -242,6 +248,7 @@ $('#gform').addEventListener('submit',e=>{e.preventDefault();const n=$('#gnom').
   llamar('login',n,c).then(r=>{if(r.ok){try{localStorage.setItem('cmpAcceso',JSON.stringify({n:r.nombre,c}))}catch(x){}entrar(r.nombre)}else $('#gmsg').textContent=r.msg}).catch(()=>{$('#gmsg').textContent='No hay conexión. Probá de nuevo en un rato.'}).finally(()=>{$('#gbtn').disabled=false})});
 $('#salir').addEventListener('click',()=>pedir(''));
 
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
   D=d;D.byId={};
   d.tiendas.forEach((t,i)=>{const dup=d.tiendas.filter(x=>x.cadena===t.cadena).length>1;t.lbl=t.cadena+(dup?' '+t.dir.split(' ').slice(0,2).join(' '):'');t.c=COLORS[i%COLORS.length];T[t.id]=t});
