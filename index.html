@@ -232,7 +232,7 @@ for(const t of['buscar','lista','ofertas'])$('#t-'+t).addEventListener('click',(
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['buscar','lista','ofertas'].includes(h))tab(h)});
 
 // ===== Acceso (planilla de Google) =====
-const API='PEGAR_URL_DE_APPS_SCRIPT';
+const API='https://script.google.com/macros/s/AKfycbzvRbKD-5SJDuoTdAvLFWMPBgqrxqf2F6C6DOgoe-Bbkg1_lM1ibf1A8qS1lEJnY3zxCQ/exec';
 const llamar=(acc,n,c)=>fetch(API+'?accion='+acc+'&nombre='+encodeURIComponent(n)+'&codigo='+encodeURIComponent(c)).then(r=>r.json());
 let cred=null;try{cred=JSON.parse(localStorage.getItem('cmpAcceso')||'null')}catch(e){}
 const entrar=n=>{$('#gate').hidden=true;$('#quien').textContent='Ingresaste como '+n+'.'};
