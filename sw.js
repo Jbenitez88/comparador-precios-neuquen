@@ -1,5 +1,5 @@
 // Servicio offline: la app abre aunque no haya señal (con los últimos precios bajados).
-const CACHE = 'precios-nqn-v3';
+const CACHE = 'precios-nqn-v4';
 const BASE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

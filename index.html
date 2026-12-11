@@ -148,11 +148,12 @@ tr.win td{font-weight:700;color:var(--good)}
 <section class="view" id="v-lista" hidden>
   <div class="ticket carga">
     <h2>Cargá tu lista</h2>
-    <p class="lead">Escribila (una cosa por renglón, con la cantidad adelante si querés) o subí una foto de la lista en papel.</p>
+    <p class="lead">Escribila (una cosa por renglón, con la cantidad adelante si querés) o sacale una foto a la lista en papel.</p>
     <textarea id="ltxt" placeholder="2 leche entera&#10;yerba 1 kg&#10;aceite girasol&#10;3 fideos&#10;papel higiénico"></textarea>
     <div class="cbtns">
       <button class="btn on" id="lrec">Reconocer lista</button>
-      <label class="btn foto">Sacar o subir foto<input type="file" id="lfoto" accept="image/*"></label>
+      <label class="btn foto">Sacar foto<input type="file" id="lcam" accept="image/*" capture="environment"></label>
+      <label class="btn foto">Subir de la galería<input type="file" id="lfoto" accept="image/*"></label>
     </div>
     <div class="cmsg" id="lmsg" role="status"></div>
     <div id="lres"></div>
@@ -286,16 +287,20 @@ function achicar(file){return new Promise((ok,mal)=>{const img=new Image(),u=URL
   img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82).split(',')[1])};
   img.onerror=()=>mal(new Error('img'));img.src=u})}
-$('#lfoto').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+async function leerFoto(e){const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!cred){$('#lmsg').textContent='Tenés que entrar con tu nombre y código para leer fotos.';return}
   $('#lmsg').textContent='Leyendo la foto… puede tardar unos segundos.';
-  try{const img=await achicar(f);
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({nombre:cred.n,codigo:cred.c,imagen:img,tipo:'image/jpeg'})}).then(r=>r.json());
-    if(!r.ok){$('#lmsg').textContent=r.msg||'No pude leer la foto.';return}
-    if(!r.items.length){$('#lmsg').textContent='No encontré productos en la foto. Probá con más luz y la lista derecha.';return}
-    $('#ltxt').value=r.items.map(i=>(i.cantidad>1?i.cantidad+' ':'')+i.producto).join('\n');reconocer($('#ltxt').value);
-  }catch(x){$('#lmsg').textContent='No pude leer la foto. Revisá la conexión o escribí la lista.'}
-});
+  let img;try{img=await achicar(f)}catch(x){$('#lmsg').textContent='No pude abrir esa imagen. Probá con otra foto (JPG o PNG).';return}
+  let r;try{
+    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({nombre:cred.n,codigo:cred.c,imagen:img,tipo:'image/jpeg'})});
+    const txt=await res.text();
+    try{r=JSON.parse(txt)}catch(x){$('#lmsg').textContent='La planilla no respondió bien (¿publicaste la versión nueva del código?). Detalle: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,120);return}
+  }catch(x){$('#lmsg').textContent='No se pudo conectar con la planilla para leer la foto. Revisá la conexión.';return}
+  if(!r.ok){$('#lmsg').textContent=r.msg||'No pude leer la foto.';return}
+  if(!r.items||!r.items.length){$('#lmsg').textContent='No encontré productos en la foto. Probá con más luz y la lista derecha.';return}
+  $('#ltxt').value=r.items.map(i=>(i.cantidad>1?i.cantidad+' ':'')+i.producto).join('\n');reconocer($('#ltxt').value);
+}
+$('#lfoto').addEventListener('change',leerFoto);$('#lcam').addEventListener('change',leerFoto);
 
 function renderOfertas(){
   const bajas=[];
