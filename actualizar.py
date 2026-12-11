@@ -135,8 +135,22 @@ def main(out="data.json", prev=None):
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3)))
     data = {"actualizado": now.strftime("%Y-%m-%d %H:%M"), "fuente": "Precios Claros (SEPA), Secretaría de Comercio",
             "tiendas": tiendas, "sinDatos": sin_datos, "rubros": list(CANASTA), "productos": items}
+    # Cambios contra la versión anterior: precios distintos, productos o sucursales nuevas o que salieron
+    cambios, bajas = None, 0
+    if prev:
+        try:
+            ant = json.load(open(prev))
+            viejo = {p["id"]: {k: v[0] for k, v in p["pr"].items()} for p in ant["productos"]}
+            nuevo = {p["id"]: {k: v[0] for k, v in p["pr"].items()} for p in items}
+            cambios = sum(1 for i in set(viejo) | set(nuevo) if viejo.get(i) != nuevo.get(i))
+            if [t["id"] for t in ant["tiendas"]] != [t["id"] for t in tiendas]: cambios += 1
+            bajas = sum(1 for p in items for k, o in (p.get("ay") or {}).items() if p["pr"][k][0] < o)
+        except Exception as e:
+            print("No se pudo comparar:", e, file=sys.stderr)
     json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
-    print(f"OK {len(tiendas)} sucursales, {len(items)} productos -> {out}")
+    print(f"OK {len(tiendas)} sucursales ({', '.join(sorted({t['cadena'] for t in tiendas}))}), {len(items)} productos -> {out}")
+    if cambios is not None:
+        print(f"CAMBIOS {cambios} productos (bajaron: {bajas})")
 
 if __name__ == "__main__":
     main(*(sys.argv[1:3]))
