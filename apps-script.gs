@@ -79,8 +79,27 @@ function nuevoCodigo_(sh) {
 
 const norm_ = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
 
+/** Ejecutar UNA vez desde el editor para dar permiso de conexión a Gemini. */
+function autorizarFotos() {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  if (!key) throw new Error('Falta la propiedad GEMINI_KEY en Configuración del proyecto.');
+  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + key, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Gemini rechazó la clave: ' + r.getContentText().slice(0, 300));
+  const nombres = JSON.parse(r.getContentText()).models.map(m => m.name.replace('models/', ''));
+  console.log('Clave OK. Modelos disponibles: ' + MODELOS.filter(m => nombres.includes(m)).join(', '));
+}
+
 /** Lee una foto de una lista de compras (POST con {nombre, codigo, imagen}). */
 function doPost(e) {
+  try { return leerFotoLista_(e); }
+  catch (x) {
+    console.error(x);
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, msg: 'Error en la planilla: ' + String(x.message || x).slice(0, 200) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function leerFotoLista_(e) {
   const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, msg: 'Pedido inválido.' }); }
