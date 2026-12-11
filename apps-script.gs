@@ -8,7 +8,13 @@
  *    Para quitar acceso: cambiá "SI" por "NO" en la columna C.
  *  - Visitas: registro de cada entrada (fecha, nombre).
  *  - Resumen: cuántas personas lo usan.
+ *
+ * Lectura de fotos de listas (opcional): pegá tu clave gratuita de Gemini
+ * (https://aistudio.google.com/apikey) en Configuración del proyecto >
+ * Propiedades de la secuencia de comandos, con el nombre GEMINI_KEY.
  */
+
+const MODELOS = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
 const P = 'Personas', V = 'Visitas', R = 'Resumen';
 
@@ -72,6 +78,41 @@ function nuevoCodigo_(sh) {
 }
 
 const norm_ = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+
+/** Lee una foto de una lista de compras (POST con {nombre, codigo, imagen}). */
+function doPost(e) {
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  let q;
+  try { q = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, msg: 'Pedido inválido.' }); }
+  const ss = SpreadsheetApp.getActive();
+  const datos = ss.getSheetByName(P).getDataRange().getValues();
+  const n = norm_(q.nombre), c = String(q.codigo || '').trim();
+  const fila = datos.slice(1).find(f => norm_(f[0]) === n && String(f[1]).trim() === c && String(f[2]).trim().toUpperCase() === 'SI');
+  if (!fila) return out({ ok: false, msg: 'Tu acceso no está habilitado.' });
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  if (!key) return out({ ok: false, msg: 'La lectura de fotos todavía no está activada. Escribí la lista a mano.' });
+  if (!q.imagen || q.imagen.length > 6e6) return out({ ok: false, msg: 'La foto es muy grande o está vacía.' });
+  const prompt = 'Esta es una foto de una lista de compras de supermercado, probablemente escrita a mano en español de Argentina. ' +
+    'Transcribí cada producto. Si hay una cantidad, ponela en "cantidad" (número entero, 1 si no dice). ' +
+    'Corregí faltas de ortografía obvias y escribí el producto como se busca en un súper (ej. "leche entera", "yerba 1 kg"). ' +
+    'Respondé SOLO con JSON: {"items":[{"cantidad":1,"producto":"..."}]}. Si no es una lista, devolvé {"items":[]}.';
+  const body = { contents: [{ parts: [{ inline_data: { mime_type: q.tipo || 'image/jpeg', data: q.imagen } }, { text: prompt }] }],
+                 generationConfig: { responseMimeType: 'application/json' } };
+  let ultimo = '';
+  for (const m of MODELOS) {
+    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + key,
+      { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) { ultimo = r.getResponseCode() + ' ' + r.getContentText().slice(0, 200); continue; }
+    try {
+      const txt = JSON.parse(r.getContentText()).candidates[0].content.parts.map(p => p.text || '').join('');
+      const j = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
+      const items = (j.items || []).map(i => ({ cantidad: Math.max(1, parseInt(i.cantidad, 10) || 1), producto: String(i.producto || '').trim() })).filter(i => i.producto);
+      return out({ ok: true, items: items });
+    } catch (x) { ultimo = 'respuesta ilegible'; }
+  }
+  console.log('Gemini falló: ' + ultimo);
+  return out({ ok: false, msg: 'No pude leer la foto. Probá con más luz o escribí la lista.' });
+}
 
 /** API que usa el comparador: ?accion=login|visita&nombre=...&codigo=... */
 function doGet(e) {
